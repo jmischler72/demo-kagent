@@ -1,0 +1,43 @@
+# KAgent 1.0.0 ModelConfig (Google Gemini) + EgressPolicy (GitHub MCP auth injection)
+# Note: scripts/setup.sh populates the real GOOGLE_API_KEY and GITHUB_TOKEN values
+# into the cluster Secrets from your shell environment so secrets are never committed to Git.
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: ModelConfig
+metadata:
+  name: gemini-model-config
+  namespace: kagent
+spec:
+  provider: Gemini
+  model: gemini-2.5-flash
+  apiKeySecret: kagent-gemini
+  apiKeySecretKey: GOOGLE_API_KEY
+  gemini: {}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: github-mcp-token
+  namespace: kagent
+type: Opaque
+stringData:
+  # Replaced at apply time by scripts/setup.sh using $GITHUB_TOKEN
+  token: "${GITHUB_TOKEN}"
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: EgressPolicy
+metadata:
+  name: github-mcp-egress
+  namespace: kagent
+spec:
+  destinations:
+    # Exact origin required when attaching an authentication block.
+    # The Agent Substrate egress gateway injects Authorization: Bearer <GITHUB_TOKEN>
+    # on outbound HTTPS requests so the token never enters the Actor sandbox.
+    - origin: https://api.githubcopilot.com
+      authentication:
+        header: Authorization
+        prefix: "Bearer "
+        secretKeyRef:
+          name: github-mcp-token
+          key: token

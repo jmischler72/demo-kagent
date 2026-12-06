@@ -1,0 +1,35 @@
+# k3d cluster configuration for KAgent 1.0.0 + Agent Substrate
+# Requires Kubernetes >= v1.37.0 for GA certificates.k8s.io/v1
+# (PodCertificateRequest and ClusterTrustBundle).
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: kagent-demo
+servers: 1
+agents: 1
+# K3s v1.37 image tag (Docker Hub uses '-' instead of '+' for build metadata).
+# If this tag is unavailable in your registry mirror, use cluster/kind-config.yaml
+# with CLUSTER_PROVIDER=kind in scripts/setup.sh.
+image: rancher/k3s:v1.37.0-k3s1
+ports:
+  # Expose HTTP/HTTPS ingress ports on the host
+  - port: 8081:80
+    nodeFilters:
+      - loadbalancer
+  - port: 8443:443
+    nodeFilters:
+      - loadbalancer
+options:
+  k3d:
+    wait: true
+    timeout: "180s"
+    disableLoadbalancer: false
+  k3s:
+    extraArgs:
+      # Disable built-in Traefik to keep the cluster lightweight and avoid port conflicts
+      - arg: --disable=traefik
+        nodeFilters:
+          - server:*
+  kubeconfig:
+    updateDefaultKubeconfig: true
+    switchCurrentContext: true

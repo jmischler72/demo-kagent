@@ -1,0 +1,14 @@
+# GitHub Remote MCP Server (KAgent 1.0.0 / api.kagent.dev/v1alpha3)
+# Authentication is intentionally NOT embedded here; outbound requests to
+# https://api.githubcopilot.com are authenticated at the Agent Substrate egress
+# gateway via the github-mcp-egress EgressPolicy.
+apiVersion: api.kagent.dev/v1alpha3
+kind: RemoteMCPServer
+metadata:
+  name: github-mcp
+  namespace: kagent
+spec:
+  description: "GitHub Remote MCP Server for repository inspection, issue triage, and PR review."
+  url: "https://api.githubcopilot.com/mcp/"
+  protocol: STREAMABLE_HTTP
+  timeout: 30s

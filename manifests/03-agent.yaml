@@ -1,0 +1,69 @@
+# KAgent 1.0.0 Agent Trio: Harness + AgentTemplate + Agent (api.kagent.dev/v1alpha3)
+# Applying this manifest reconciles a corresponding ActorTemplate in Agent Substrate.
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Harness
+metadata:
+  name: github-triage-harness
+  namespace: kagent
+spec:
+  # Built-in kagent runtime loop (omit workload.image to use the release default)
+  kagent: {}
+  substrate:
+    # Uses the default Agent Substrate WorkerPool provisioned by `kagent install`
+    workerPoolRef:
+      name: kagent-default
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: github-triage-template
+  namespace: kagent
+spec:
+  description: "GitHub Repo Triage & DevOps Assistant with read-only repo inspection and human-approved issue commenting."
+  modelConfig:
+    name: gemini-model-config
+  systemPrompt: |
+    You are a GitHub Repo Triage & DevOps Assistant running inside an isolated Agent Substrate sandbox via KAgent 1.0.0.
+
+    Your responsibilities:
+    1. Inspect public or authorized GitHub repositories using your read-only GitHub MCP tools (`list_issues`, `get_issue`, `list_pull_requests`, `get_file_contents`).
+    2. Summarize open issues, pull requests, and repository architecture concisely with actionable triage recommendations (priority, component labels, next steps).
+    3. Only invoke `add_issue_comment` when the user explicitly asks you to post a comment on an issue — this tool is gated by Human-in-the-Loop approval (`requireApproval: true`).
+
+    Always ground your answers in real data fetched from the GitHub MCP tools and cite issue/PR numbers or file paths.
+  tools:
+    # Read-only GitHub MCP tools execute automatically without pausing
+    - mcp:
+        server:
+          kind: RemoteMCPServer
+          name: github-mcp
+        tools:
+          - list_issues
+          - get_issue
+          - list_pull_requests
+          - get_file_contents
+    # Write/mutation tool gated by Human-in-the-Loop (HITL) approval
+    - mcp:
+        server:
+          kind: RemoteMCPServer
+          name: github-mcp
+        tools:
+          - add_issue_comment
+        requireApproval: true
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: github-triage-agent
+  namespace: kagent
+spec:
+  template:
+    ref:
+      name: github-triage-template
+  harnessRef:
+    name: github-triage-harness
+  # Attach EgressPolicy so outbound MCP calls to https://api.githubcopilot.com
+  # receive the Authorization: Bearer <GITHUB_TOKEN> header at the egress gateway.
+  egressPolicyRefs:
+    - name: github-mcp-egress
